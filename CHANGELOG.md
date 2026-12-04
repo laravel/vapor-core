@@ -1,6 +1,8 @@
 # Release Notes
 
-## [Unreleased](https://github.com/laravel/vapor-core/compare/v2.48.0...2.0)
+## [Unreleased](https://github.com/laravel/vapor-core/compare/v2.48.1...2.0)
+
+## [v2.48.1](https://github.com/laravel/vapor-core/compare/v2.48.0...v2.48.1) - 2026-11-27
 
 ## [v2.48.0](https://github.com/laravel/vapor-core/compare/v2.47.1...v2.48.0) - 2026-11-17
 
