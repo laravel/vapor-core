@@ -595,6 +595,34 @@ EOF
         ], json_decode($response->toApiGatewayFormat()['body'], true));
     }
 
+    public function test_api_gateway_v2_query_parameters_keep_their_commas()
+    {
+        $handler = new OctaneHandler;
+
+        Route::get('/', function (Request $request) {
+            return $request->query();
+        });
+
+        $response = $handler->handle([
+            'version' => '2.0',
+            'requestContext' => [
+                'http' => [
+                    'method' => 'GET',
+                    'path' => '/',
+                ],
+            ],
+            'rawQueryString' => 'filter[name]=Otwell,%20Taylor&filter[types][]=news&filter[types][]=guide',
+            'queryStringParameters' => [
+                'filter[name]' => 'Otwell, Taylor',
+                'filter[types][]' => 'news,guide',
+            ],
+        ]);
+
+        static::assertEquals([
+            'filter' => ['name' => 'Otwell, Taylor', 'types' => ['news', 'guide']],
+        ], json_decode($response->toApiGatewayFormat()['body'], true));
+    }
+
     public function test_vapor_raw_query_string_server_variable_is_set_when_raw_query_string_is_available()
     {
         $handler = new OctaneHandler;

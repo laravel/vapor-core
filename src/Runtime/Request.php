@@ -135,6 +135,10 @@ class Request
     protected static function getQueryString(array $event)
     {
         if (isset($event['version']) && $event['version'] === '2.0') {
+            if (isset($event['rawQueryString'])) {
+                return static::normalizeRawQueryString($event['rawQueryString']);
+            }
+
             return http_build_query(
                 collect($event['queryStringParameters'] ?? [])
                 ->mapWithKeys(function ($value, $key) {
@@ -170,6 +174,38 @@ class Request
                         return urldecode($value);
                     }, $values);
                 })->all()
+        );
+    }
+
+    /**
+     * Normalize the raw query string, keeping every value of a repeated key.
+     *
+     * API Gateway v2 joins the values of a repeated key with commas in "queryStringParameters", so
+     * they can't be told apart from a single value that contains a comma.
+     *
+     * @param  string  $rawQueryString
+     * @return string
+     */
+    protected static function normalizeRawQueryString($rawQueryString)
+    {
+        $parameters = [];
+
+        foreach (explode('&', $rawQueryString) as $parameter) {
+            if ($parameter === '') {
+                continue;
+            }
+
+            [$key, $value] = array_pad(explode('=', $parameter, 2), 2, '');
+
+            $parameters[urldecode($key)][] = urldecode($value);
+        }
+
+        return http_build_query(
+            collect($parameters)->mapWithKeys(function ($values, $key) {
+                return count($values) === 1
+                    ? [$key => $values[0]]
+                    : [(substr($key, -2) == '[]' ? substr($key, 0, -2) : $key) => $values];
+            })->all()
         );
     }
 

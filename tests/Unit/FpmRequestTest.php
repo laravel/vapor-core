@@ -5,6 +5,7 @@ namespace Laravel\Vapor\Tests\Unit;
 use Carbon\Carbon;
 use Laravel\Vapor\Runtime\Fpm\FpmRequest;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class FpmRequestTest extends TestCase
@@ -114,6 +115,50 @@ class FpmRequestTest extends TestCase
             ]),
             $request->serverVariables['QUERY_STRING']
         );
+    }
+
+    /**
+     * @dataProvider rawQueryStrings
+     */
+    #[DataProvider('rawQueryStrings')]
+    public function test_api_gateway_v2_query_parameters_are_read_from_the_raw_query_string($rawQueryString, $queryStringParameters, $expected)
+    {
+        $request = FpmRequest::fromLambdaEvent([
+            'version' => '2.0',
+            'requestContext' => [
+                'http' => [
+                    'method' => 'GET',
+                    'path' => '/',
+                    'protocol' => 'HTTP/1.1',
+                ],
+            ],
+            'rawQueryString' => $rawQueryString,
+            'queryStringParameters' => $queryStringParameters,
+        ]);
+
+        parse_str($request->serverVariables['QUERY_STRING'], $query);
+        parse_str((string) parse_url($request->serverVariables['REQUEST_URI'], PHP_URL_QUERY), $uriQuery);
+
+        $this->assertSame($expected, $query);
+        $this->assertSame($expected, $uriQuery);
+    }
+
+    public static function rawQueryStrings()
+    {
+        return [
+            'comma' => ['name=Otwell,+Taylor', ['name' => 'Otwell, Taylor'], ['name' => 'Otwell, Taylor']],
+            'encoded comma' => ['name=Otwell%2C%20Taylor', ['name' => 'Otwell, Taylor'], ['name' => 'Otwell, Taylor']],
+            'comma in a nested key' => ['filter[name]=a,b', ['filter[name]' => 'a,b'], ['filter' => ['name' => 'a,b']]],
+            'comma in a list' => ['ids[]=1,2&ids[]=3', ['ids[]' => '1,2,3'], ['ids' => ['1,2', '3']]],
+            'comma in a list of one' => ['ids[]=1,2', ['ids[]' => '1,2'], ['ids' => ['1,2']]],
+            'nested list' => ['filter%5Btypes%5D%5B%5D=a&filter%5Btypes%5D%5B%5D=b', ['filter[types][]' => 'a,b'], ['filter' => ['types' => ['a', 'b']]]],
+            'indexes' => ['filter[at][0]=&filter[at][1]=2026-01-31', ['filter[at][0]' => '', 'filter[at][1]' => '2026-01-31'], ['filter' => ['at' => ['', '2026-01-31']]]],
+            'repeated key' => ['key=a&key=b', ['key' => 'a,b'], ['key' => ['a', 'b']]],
+            'encoded delimiters' => ['q=a%26b%3Dc%2Bd', ['q' => 'a&b=c+d'], ['q' => 'a&b=c+d']],
+            'equals sign in a value' => ['token=YQ==', ['token' => 'YQ=='], ['token' => 'YQ==']],
+            'key without a value' => ['debug&page=2', ['debug' => '', 'page' => '2'], ['debug' => '', 'page' => '2']],
+            'empty' => ['', null, []],
+        ];
     }
 
     public function test_vapor_raw_query_string_server_variable_is_set_when_raw_query_string_is_present()
